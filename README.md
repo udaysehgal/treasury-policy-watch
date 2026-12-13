@@ -8,10 +8,10 @@ Requires Node.js 22 or newer and an authenticated Claude Code CLI for model-base
 
 ```sh
 npm start -- --min-runway 2 --max-sol-percent 10
-npm start -- --min-runway 2 --max-sol-percent 10
+npm start -- --min-runway 2 --max-sol-percent 10 --report report.html
 ```
 
-Both runs use the same `incidents.json`. The first should report `opened`, then the second should report `updated` for a continuing breach. Choose inputs with `--wallet`, `--monthly-usd`, `--min-runway`, `--max-sol-percent`, and `--state-file`. Set `--every-seconds 60` to poll continuously, or `--rules-only` to verify the policy and audit cycle without model access. The report discloses whether its review step came from Claude or the rules fallback. Use one watcher process per state file.
+Both runs use the same `incidents.json`. The first should report `opened`, then the second should report `updated` for a continuing breach. Open `report.html` to review the result in a browser. Choose inputs with `--wallet`, `--monthly-usd`, `--min-runway`, `--max-sol-percent`, and `--state-file`. Set `--every-seconds 60` to poll continuously, or `--rules-only` to verify the policy and audit cycle without model access. The report discloses whether its review step came from Claude or the rules fallback. Use one watcher process per state file.
 
 ## How CoinGecko API is used
 
@@ -26,3 +26,6 @@ The watcher reads SOL balance and USDC token accounts at finalized commitment. E
 ## Build window
 
 The watcher, policy rules, incident state, market-data integration and constrained model review were built for Long Tail. The workflow adapts the audit-and-escalation pattern from the existing Terminal3 payroll project.
+
+- [First live run with model-backed incident decisions](docs/first-run.png)
+- [Second live run updating the same incidents](docs/second-run.png)

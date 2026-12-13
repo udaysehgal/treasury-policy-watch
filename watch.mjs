@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { parseArgs, promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
+import { renderReport } from "./report.mjs";
 
 const run = promisify(execFile);
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -14,6 +15,7 @@ const { values } = parseArgs({ options: {
   "max-sol-percent": { type: "string", default: "60" },
   "every-seconds": { type: "string", default: "0" },
   "state-file": { type: "string", default: "incidents.json" },
+  "report": { type: "string" },
   "rules-only": { type: "boolean", default: false },
 } });
 const settings = {
@@ -179,7 +181,9 @@ async function check() {
   const temp = `${path}.${process.pid}.tmp`;
   await writeFile(temp, JSON.stringify(incidents, null, 2) + "\n", { mode: 0o600 });
   await rename(temp, path);
-  console.log(JSON.stringify({ status: "complete", scope: ["SOL", "USDC"], settings, sample, policy, events }, null, 2));
+  const outcome = { status: "complete", scope: ["SOL", "USDC"], settings, sample, policy, events };
+  if (values.report) await writeFile(values.report, renderReport(outcome));
+  console.log(JSON.stringify(outcome, null, 2));
 }
 
 do {
