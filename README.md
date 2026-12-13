@@ -1,31 +1,52 @@
 # Treasury Policy Watch
 
-A read-only agent that watches a public Solana treasury address, opens an incident when a policy breaches, and records the evidence and review step. The first check opens an incident and subsequent checks update it until the policy recovers.
+A read-only agent that watches a Solana treasury. It values every token the treasury holds with CoinGecko, including long-tail tokens that only trade on DEX pools. It checks the treasury against a written policy and keeps one incident per breached rule. For each incident, Claude picks the next human review step and writes a short memo. Every number in the memo must match the evidence, or the agent rejects the memo and asks again.
+
+It answers the question a treasury owner actually has. "What is this wallet worth?" is not enough when half of it sits in tokens whose pools would collapse on a sale. The real question is how much could actually be sold, and what breaks policy because of it.
 
 ## Run
 
-Requires Node.js 22 or newer and an authenticated Claude Code CLI for model-based review. The built-in public demo wallet and thresholds illustrate incident behavior. These inputs are a demo policy.
+Requires Node.js 22 or newer. There are no package dependencies.
 
 ```sh
-npm start -- --min-runway 2 --max-sol-percent 10
-npm start -- --min-runway 2 --max-sol-percent 10 --report report.html
+cp .env.example .env                       # optional keys, see below
+npm test
+npm start -- --wallet <ADDRESS> --report report.html
+npm start -- --wallet <ADDRESS> --report report.html   # again: incidents update instead of duplicating
+open report.html
 ```
 
-Both runs use the same `incidents.json`. The first should report `opened`, then the second should report `updated` for a continuing breach. Open `report.html` to review the result in a browser. Choose inputs with `--wallet`, `--monthly-usd`, `--min-runway`, `--max-sol-percent`, and `--state-file`. Set `--every-seconds 60` to poll continuously, or `--rules-only` to verify the policy and audit cycle without model access. The report discloses whether its review step came from Claude or the rules fallback. Use one watcher process per state file.
+- `--policy policy.example.json` sets thresholds (monthly spend, minimum runway, max single-asset share, max illiquid share, 24-hour drop alert, unpriced-token limit).
+- `--every-seconds 300` keeps watching. Incidents re-review only when they open or when the reading moves by 10% or more.
+- `--rules-only` runs without a model. Each memo then states the rule's numbers, and no review step is model-chosen.
+- `--state-file` chooses where incidents live (default `incidents.json`).
 
-## How CoinGecko API is used
+**Model access.** With `ANTHROPIC_API_KEY` set, reviews call the Claude API (`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Without it, they use an authenticated Claude Code CLI (`claude -p`). If neither is available, the agent says so in the report and falls back to rules.
 
-The watcher values SOL and canonical USDC using timestamped CoinGecko prices. Prices older than 15 minutes make the run incomplete. A concentration breach also checks the reserve of an Orca SOL/USDC pool through GeckoTerminal and records the source and time when available. Concentration is measured across the two monitored assets. Runway divides marked USDC value by the entered monthly USD expense.
+## How Coingecko API is used
 
-The public price endpoint works without a key. Copy `.env.example` to `.env` for an optional CoinGecko Pro/Analyst key or private Solana RPC URL.
+- `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools` prices up to 30 mints per call, including long-tail tokens with no CoinGecko coin page. It also returns each token's total DEX reserve and its top pool's 24-hour price change.
+- `GET /simple/price?ids=solana` prices SOL with its `last_updated_at`. A quote older than 15 minutes makes the run incomplete.
+- **Sellable value.** For each token, the agent estimates what could be sold at about 2% price impact as 1% of its total DEX reserve. The liquidity rule compares that with the token's value at the CoinGecko price. Stablecoins and SOL count as fully sellable.
+
+With `COINGECKO_API_KEY` set, calls use `pro-api.coingecko.com` (or `api.coingecko.com` with `COINGECKO_API_PLAN=demo`). Without a key, they use CoinGecko's public endpoints and its public onchain API at `api.geckoterminal.com`.
 
 ## How Solana is used
 
-The watcher reads SOL balance and USDC token accounts at finalized commitment. Evidence includes both RPC slots and an explorer link. The agent can choose a review step from the policy’s allowed options. It has no wallet signer or transaction execution tools.
+The agent reads the wallet's SOL balance and every SPL Token and Token-2022 account (`getBalance`, `getTokenAccountsByOwner`) at finalized commitment, and records the slot. Wrapped SOL is merged with SOL. The agent has no signer and no transaction tools: it can only read and report.
 
-## Build window
+## The agent loop
 
-The watcher, policy rules, incident state, market-data integration and constrained model review were built for Long Tail. The workflow adapts the audit-and-escalation pattern from the existing Terminal3 payroll project.
+1. **Observe.** Read balances on Solana and prices and pool depth from CoinGecko.
+2. **Evaluate.** Five rules: stablecoin runway, largest single asset, value that can't be sold near the market price, a material holding down sharply in 24 hours, and holdings without a market price. Each rule carries its evidence.
+3. **Decide.** For a breached rule, Claude chooses one step from a fixed list (for example `plan-staged-exit` or `verify-pool-depth`) and writes the memo.
+4. **Verify.** `lib/agent.mjs` extracts every number in the memo and checks it against the evidence at the memo's precision. A memo with an invented number is rejected and retried once with the reason, then falls back to rules.
+5. **Remember.** `incidents.json` keeps one incident per rule. Later checks update it, and it resolves when the rule passes.
 
-- [First live run with model-backed incident decisions](docs/first-run.png)
-- [Second live run updating the same incidents](docs/second-run.png)
+## Built during Long Tail
+
+Built for the Long Tail AI Agents track, Dec 2026. Version 2 adds long-tail token valuation with CoinGecko onchain data, sellable value from pool depth, three new rules, the number-grounding check, Claude API support and the new report. The first version watched only SOL and USDC.
+
+## Screenshots
+
+![Report for a real wallet holding long-tail tokens](docs/report.png)

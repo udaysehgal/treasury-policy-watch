@@ -1,0 +1,9 @@
+{
+  "monthlyUsd": 25000,
+  "minRunwayMonths": 6,
+  "maxAssetPercent": 50,
+  "maxIlliquidPercent": 20,
+  "maxDrop24hPercent": 15,
+  "materialPercent": 5,
+  "maxUnpricedTokens": 10
+}
