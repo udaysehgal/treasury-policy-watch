@@ -1,0 +1,4 @@
+.env
+incidents.json
+*.tmp
+report.html
