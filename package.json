@@ -1,0 +1,7 @@
+{
+  "name": "treasury-policy-watch",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node --env-file-if-exists=.env watch.mjs" }
+}
