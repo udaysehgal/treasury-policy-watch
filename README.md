@@ -49,4 +49,6 @@ Built for the Long Tail AI Agents track, Dec 2026. Version 2 adds long-tail toke
 
 ## Screenshots
 
-![Report for a real wallet holding long-tail tokens](docs/report.png)
+![Live treasury report with portfolio totals and policy findings](docs/v2-overview.png)
+
+![Recurring review and on-chain holdings table](docs/v2-holdings.png)
